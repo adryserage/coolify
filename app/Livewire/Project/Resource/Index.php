@@ -159,6 +159,7 @@ class Index extends Component
         $this->services = $this->environment->services()->with([
             'tags',
             'destination.server.settings',
+            'applications:id,service_id,fqdn',
         ])->get()->sortBy('name');
         $this->services = $this->services->map(function ($service) use ($projectUuid, $environmentUuid) {
             $service->hrefLink = route('project.service.configuration', [
@@ -166,6 +167,7 @@ class Index extends Component
                 'environment_uuid' => $environmentUuid,
                 'service_uuid' => $service->uuid,
             ]);
+            $service->fqdn = $service->applications->sortBy('id')->pluck('fqdn')->filter()->implode(',') ?: null;
 
             return $service;
         });

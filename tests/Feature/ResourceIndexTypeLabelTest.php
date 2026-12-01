@@ -5,6 +5,7 @@ use App\Models\InstanceSettings;
 use App\Models\Project;
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\ServiceApplication;
 use App\Models\StandaloneDocker;
 use App\Models\StandaloneMysql;
 use App\Models\StandalonePostgresql;
@@ -116,4 +117,29 @@ test('resource index type labels use category names not engine names for databas
     assertJsPayloadDoesNotContain($html, '"typeLabel":"PostgreSQL"');
 
     expect($html)->toContain($mysql->name);
+});
+
+test('resource index shows the domain of a service from its applications', function () {
+    $service = Service::create([
+        'name' => 'service-with-domain',
+        'environment_id' => $this->environment->id,
+        'server_id' => $this->server->id,
+        'destination_id' => $this->destination->id,
+        'destination_type' => $this->destination->getMorphClass(),
+        'docker_compose_raw' => "services:\n  db:\n    image: postgres\n  app:\n    image: nginx\n",
+        'docker_compose' => "services:\n  db:\n    image: postgres\n  app:\n    image: nginx\n",
+    ]);
+    ServiceApplication::create(['service_id' => $service->id, 'name' => 'db', 'image' => 'postgres']);
+    ServiceApplication::create(['service_id' => $service->id, 'name' => 'app', 'image' => 'nginx', 'fqdn' => 'https://app.example.com']);
+
+    $response = $this->get(route('project.resource.index', [
+        'project_uuid' => $this->project->uuid,
+        'environment_uuid' => $this->environment->uuid,
+    ]));
+
+    $response->assertSuccessful();
+    $html = $response->getContent();
+
+    assertJsPayloadContains($html, '"name":"service-with-domain","type":"service","typeLabel":"Service","fqdn":"https:');
+    assertJsPayloadContains($html, 'app.example.com","description"');
 });
